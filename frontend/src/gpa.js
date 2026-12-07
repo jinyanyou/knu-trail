@@ -6,6 +6,7 @@ export const POINTS = {
 }
 export const SEMESTERS = ['1학기', '여름계절', '2학기', '겨울계절']
 export const floor2 = (x) => Math.floor(x * 100 + 1e-9) / 100
+export const floor3 = (x) => Math.floor(x * 1000 + 1e-9) / 1000
 
 // 평점에 들어가는 과목: 계산에 남은 과목(report.courses) + 아직 재수강하지 않은 F
 export function graded(report) {
@@ -17,10 +18,16 @@ export function graded(report) {
   return [...kept, ...failed]
 }
 
-export function gpa(courses) {
+// 버리기 전 평점 — 재수강 계산처럼 작은 차이를 비교할 때 쓴다
+export function gpaRaw(courses) {
   const credits = courses.reduce((s, c) => s + (c.credits || 0), 0)
   if (!credits) return null
-  return floor2(courses.reduce((s, c) => s + (c.credits || 0) * POINTS[c.grade], 0) / credits)
+  return courses.reduce((s, c) => s + (c.credits || 0) * POINTS[c.grade], 0) / credits
+}
+
+export function gpa(courses) {
+  const raw = gpaRaw(courses)
+  return raw == null ? null : floor2(raw)
 }
 
 export function byTerm(courses) {

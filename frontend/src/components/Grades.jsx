@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import BrandMark from './BrandMark.jsx'
 import Mascot from './Mascot.jsx'
-import { byTerm, gpa, graded, POINTS } from '../gpa.js'
+import { byTerm, floor3, gpa, gpaRaw, graded, POINTS } from '../gpa.js'
 
 const RETAKE_GRADES = ['A+', 'A0', 'A-', 'B+', 'B0', 'B-', 'C+']
 const LOW = new Set(['C+', 'C0', 'C-', 'D+', 'D0', 'D-', 'F'])
@@ -55,7 +55,12 @@ export default function Grades({ report, onBack }) {
   const major = gpa(courses.filter((c) => c.category === '전공필수' || c.category === '전공'))
   const earned = report.courses.filter((c) => !c.planned).reduce((s, c) => s + (c.credits || 0), 0)
   const low = courses.filter((c) => LOW.has(c.grade))
-  const after = gpa(courses.map((c) => (retake[c.code] ? { ...c, grade: retake[c.code] } : c)))
+  // 재수강 계산은 셋째 자리까지 — 둘째 자리에서 버리면 A0·A-처럼 0.3점 차이가 같은 숫자로 보인다
+  const nowRaw = gpaRaw(courses)
+  const afterRaw = gpaRaw(courses.map((c) => (retake[c.code] ? { ...c, grade: retake[c.code] } : c)))
+  const now3 = nowRaw == null ? null : floor3(nowRaw)
+  const after3 = afterRaw == null ? null : floor3(afterRaw)
+  const gain = nowRaw == null || afterRaw == null ? 0 : afterRaw - nowRaw
 
   if (!courses.length) {
     return (
@@ -125,9 +130,10 @@ export default function Grades({ report, onBack }) {
               ))}
             </ul>
             <p className="retake-result">
-              전체 평점 <b>{all?.toFixed(2)}</b> → <b className={after > all ? 'up' : ''}>{after?.toFixed(2)}</b>
-              {after > all && <span className="muted"> (+{(after - all).toFixed(2)})</span>}
+              전체 평점 <b>{now3?.toFixed(3)}</b> → <b className={gain > 1e-9 ? 'up' : ''}>{after3?.toFixed(3)}</b>
+              {gain > 1e-9 && <span className="muted"> (+{floor3(gain + 1e-9).toFixed(3)})</span>}
             </p>
+            <p className="muted">재수강 계산은 차이가 보이도록 소수 넷째 자리에서 버려 셋째 자리까지 보여 줘요.</p>
             <p className="muted">재수강 가능 성적·최고 성적 제한·횟수는 학교 학사 규정을 확인하세요.</p>
           </>
         )}
