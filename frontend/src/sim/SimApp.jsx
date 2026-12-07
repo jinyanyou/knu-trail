@@ -277,7 +277,7 @@ function Timetable({ courses }) {
               const above = cells[`${d}${r - 1}`] ?? []
               // 같은 수업이 이어지는 칸에는 이름을 다시 쓰지 않는다
               const label = list.filter((c) => !above.includes(c)).map((c) => c.name).join(' / ')
-              return <td key={d} className={`${list.length > 1 ? 'clash' : list.length ? 'on' : ''} ${list.length && above.some((c) => list.includes(c)) ? 'cont' : ''}`}>{label}</td>
+              return <td key={d} className={`${list.length > 1 ? 'clash' : list.length ? 'on' : ''} ${list.length && above.some((c) => list.includes(c)) ? 'cont' : ''}`}>{label && <span className="sim-grid-label">{label}</span>}</td>
             })}
           </tr>
         ))}
@@ -303,6 +303,12 @@ function Finder({ courses, onPick, entryDept, rg, term }) {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="교과목명·강좌번호·교수" aria-label="강좌 찾기" />
         <label className="sim-check"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />인공지능전공 개설 강좌만</label>
         <ul>
+          {list.length === 0 && (
+            <li className="sim-finder-empty">
+              {q ? '찾는 강좌가 없어요.' : '개설 강좌가 없어요.'}
+              {onlyMine && " '인공지능전공 개설 강좌만'을 끄면 다른 학과·교양 강좌도 찾아요."}
+            </li>
+          )}
           {list.map((c) => {
             const r = competition(c)
             return (
@@ -409,6 +415,7 @@ function Main({ data, config, taken, programNames, entryYear, store, onFinish })
   const roundElapsed = clockSec - startSec
   const elapsedOf = (c) => (changing ? CHANGE_AGE + roundElapsed : clockSec - openTimeOf(c, student))
   const sessionLeft = SESSION_LIMIT_SEC - Math.floor((now - start) / 1000)
+  const timeUp = sessionLeft <= 0
   const clock = fmtSec(clockSec)
   const credits = registered.reduce((s, c) => s + (c.credits || 0), 0)
   const retakeOf = useCallback((code) => taken.find((t) => t.code === code && t.grade), [taken])
@@ -417,6 +424,7 @@ function Main({ data, config, taken, programNames, entryYear, store, onFinish })
 
   const confirm = (e) => {
     e?.preventDefault()
+    if (timeUp) return say(false, '화면 유지 시간 20분이 지났습니다. [연습 종료]를 눌러 결과를 보세요.')
     const id = normalizeId(idText)
     if (!id) return say(false, '강좌번호 11자리를 입력하세요. (예: CAIB0207001)')
     if (config.captcha && captchaInput.toUpperCase() !== captcha) {
@@ -434,6 +442,7 @@ function Main({ data, config, taken, programNames, entryYear, store, onFinish })
   }
 
   const apply = (c) => {
+    if (timeUp) return say(false, '화면 유지 시간 20분이 지났습니다. [연습 종료]를 눌러 결과를 보세요.')
     if (phase === 'basket') {
       if (basket.some((b) => b.id === c.id)) return say(false, '이미 수강꾸러미에 담은 강좌입니다.')
       if (basket.some((b) => b.code === c.code)) return say(false, '같은 교과목의 다른 분반을 이미 담았습니다.')
@@ -495,10 +504,10 @@ function Main({ data, config, taken, programNames, entryYear, store, onFinish })
     say(true, `일괄신청 결과: ${ok.length}과목 자동 신청, ${left.length}과목은 정원 초과 등으로 직접 신청해야 합니다. (연습용 근사)`)
   }
 
-  const timeUp = sessionLeft <= 0
+  // 20분이 지나면 실제 사이트처럼 더 신청할 수 없다 — 알림을 닫으면 결과 화면으로
   useEffect(() => {
-    if (timeUp) setMsg({ ok: false, text: '화면 유지 시간 20분이 지났습니다. 실제 사이트에서는 다시 로그인해야 합니다. (연습 종료)' })
-  }, [timeUp])
+    if (timeUp) setMsg({ ok: false, text: '화면 유지 시간 20분이 지났습니다. 실제 사이트에서는 다시 로그인해야 합니다. (연습 종료)', after: () => onFinish(registered, log) })
+  }, [timeUp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const liveCols = [
     { key: 'cap', label: '제한인원', render: (c) => c.capacity ?? '-' },
@@ -581,7 +590,7 @@ function Main({ data, config, taken, programNames, entryYear, store, onFinish })
           actionLabel="신청"
          
           retakeOf={retakeOf}
-          extraCols={[...liveCols, { key: 'open', label: '신청 시작', render: (c) => fmtSec(openTimeOf(c, student)).slice(0, 5) },
+          extraCols={[...liveCols, ...(changing ? [] : [{ key: 'open', label: '신청 시작', render: (c) => fmtSec(openTimeOf(c, student)).slice(0, 5) }]),
             ...(tab === 'basket' ? [{ key: 'clk', label: '신청클릭수', render: (c) => clicks[c.id] ?? 0 }] : [])]}
           empty={tab === 'search' ? '강좌번호를 입력하고 [확인]을 누르세요.' : '수강꾸러미에 담은 과목이 없습니다.'}
         />
@@ -604,7 +613,7 @@ function Main({ data, config, taken, programNames, entryYear, store, onFinish })
         <Finder courses={courses} entryDept={DEPT} rg={rg} term={data.term}
           onPick={(c) => { setIdText(c.id.replace('-', '')); setMemo((m) => (m.includes(c.code) ? m : [...m, c.code])); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       </div>
-      {msg && <Modal msg={msg} onClose={() => setMsg(null)} />}
+      {msg && <Modal msg={msg} onClose={() => { const after = msg.after; setMsg(null); after?.() }} />}
     </div>
   )
 }
