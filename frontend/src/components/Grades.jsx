@@ -3,8 +3,14 @@ import BrandMark from './BrandMark.jsx'
 import Mascot from './Mascot.jsx'
 import { byTerm, floor3, gpa, gpaRaw, graded, POINTS } from '../gpa.js'
 
-const RETAKE_GRADES = ['A+', 'A0', 'A-', 'B+', 'B0', 'B-', 'C+']
-const LOW = new Set(['C+', 'C0', 'C-', 'D+', 'D0', 'D-', 'F'])
+// 경북대 학사안내(성적 > 재이수 제한, 교육과정 운영 및 이수에 관한 지침 제12조):
+// B- 이하(U 포함) 과목만 재이수, 재이수 성적은 A-까지, 한 학기 9학점 이내.
+// A0·A+는 규정상 받을 수 없지만 '받았다면?' 가정용으로 남겨 둔다.
+const LOW = new Set(['B-', 'C+', 'C0', 'C-', 'D+', 'D0', 'D-', 'F'])
+const RETAKE_GRADES = Object.keys(POINTS) // A+부터, 지금보다 높은 성적만 고르게 한다
+const RETAKE_CAP = 'A-'
+const RETAKE_TERM_LIMIT = 9
+const RULE_URL = 'https://www.knu.ac.kr/wbbs/wbbs/contents/index.action?menu_url=edu/academic03_03_03&menu_idx=44'
 const MAX = 4.3
 const short = (t) => `${String(t.year).slice(2)}-${t.semester.replace('학기', '').replace('계절', '')}`
 
@@ -61,6 +67,9 @@ export default function Grades({ report, onBack }) {
   const now3 = nowRaw == null ? null : floor3(nowRaw)
   const after3 = afterRaw == null ? null : floor3(afterRaw)
   const gain = nowRaw == null || afterRaw == null ? 0 : afterRaw - nowRaw
+  const picked = courses.filter((c) => retake[c.code])
+  const pickedCredits = picked.reduce((s, c) => s + (c.credits || 0), 0)
+  const overCap = picked.some((c) => POINTS[retake[c.code]] > POINTS[RETAKE_CAP])
 
   if (!courses.length) {
     return (
@@ -110,10 +119,10 @@ export default function Grades({ report, onBack }) {
       <div className="panel">
         <h2>재수강하면 평점이 얼마나 오를까?</h2>
         {low.length === 0 ? (
-          <p className="muted">C+ 이하 과목이 없어요.</p>
+          <p className="muted">재수강할 수 있는 B- 이하 과목이 없어요.</p>
         ) : (
           <>
-            <p className="muted">C+ 이하 과목에 재수강 목표 성적을 골라 보세요. 재수강하면 이전 성적은 평점에서 빠져요.</p>
+            <p className="muted">B- 이하 과목은 재수강할 수 있어요. 목표 성적을 골라 보세요. 규정상 재수강 성적은 A-까지라, A0·A+는 '받았다면?' 가정이에요. 재수강하면 이전 성적은 평점에서 빠져요.</p>
             <ul className="course-list retake-list">
               {low.map((c) => (
                 <li key={`${c.code}${c.year}`}>
@@ -124,7 +133,7 @@ export default function Grades({ report, onBack }) {
                   <select aria-label={`${c.name} 재수강 목표 성적`} value={retake[c.code] ?? ''}
                     onChange={(e) => setRetake({ ...retake, [c.code]: e.target.value || undefined })}>
                     <option value="">재수강 안 함</option>
-                    {RETAKE_GRADES.filter((g) => POINTS[g] > POINTS[c.grade]).map((g) => <option key={g}>{g}</option>)}
+                    {RETAKE_GRADES.filter((g) => POINTS[g] > POINTS[c.grade]).map((g) => <option key={g} value={g}>{POINTS[g] > POINTS[RETAKE_CAP] ? `${g} (가정)` : g}</option>)}
                   </select>
                 </li>
               ))}
@@ -134,7 +143,12 @@ export default function Grades({ report, onBack }) {
               {gain > 1e-9 && <span className="muted"> (+{floor3(gain + 1e-9).toFixed(3)})</span>}
             </p>
             <p className="muted">재수강 계산은 차이가 보이도록 소수 넷째 자리에서 버려 셋째 자리까지 보여 줘요.</p>
-            <p className="muted">재수강 가능 성적·최고 성적 제한·횟수는 학교 학사 규정을 확인하세요.</p>
+            {overCap && <p className="muted">A0·A+를 고른 과목이 있어요. 실제로는 A-까지만 받을 수 있어서 이 평점은 가정이에요.</p>}
+            {pickedCredits > RETAKE_TERM_LIMIT && <p className="muted">고른 과목이 {pickedCredits}학점이에요. 재수강은 한 학기 {RETAKE_TERM_LIMIT}학점까지라 여러 학기에 나눠 들어야 해요.</p>}
+            <p className="muted">
+              경북대 재수강 규정: B- 이하(U 포함) 과목만 · 재수강 성적은 A-까지 · 한 학기 {RETAKE_TERM_LIMIT}학점 이내 신청 · 과목별 재수강 횟수 제한은 학사안내에 따로 나와 있지 않아요.
+              {' '}<a href={RULE_URL} target="_blank" rel="noreferrer">학사안내 보기</a>
+            </p>
           </>
         )}
       </div>
