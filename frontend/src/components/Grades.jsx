@@ -146,7 +146,7 @@ export default function Grades({ report, onBack }) {
             {overCap && <p className="muted">A0·A+를 고른 과목이 있어요. 실제로는 A-까지만 받을 수 있어서 이 평점은 가정이에요.</p>}
             {pickedCredits > RETAKE_TERM_LIMIT && <p className="muted">고른 과목이 {pickedCredits}학점이에요. 재수강은 한 학기 {RETAKE_TERM_LIMIT}학점까지라 여러 학기에 나눠 들어야 해요.</p>}
             <p className="muted">
-              경북대 재수강 규정: B- 이하(U 포함) 과목만 · 재수강 성적은 A-까지 · 한 학기 {RETAKE_TERM_LIMIT}학점 이내 신청 · 과목별 재수강 횟수 제한은 학사안내에 따로 나와 있지 않아요.
+              경북대 재수강 규정: B- 이하(U 포함) 과목만 · 재수강 성적은 A-까지 · 한 학기 {RETAKE_TERM_LIMIT}학점 이내 신청.
               {' '}<a href={RULE_URL} target="_blank" rel="noreferrer">학사안내 보기</a>
             </p>
           </>
